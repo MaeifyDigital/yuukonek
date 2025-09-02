@@ -1,0 +1,342 @@
+# Create an editable Leaderboard web app with countdown and winner selection
+html_content = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Yuukonek Leaderboard</title>
+  <style>
+    :root{
+      --bg1:#2b9bd6;
+      --bg2:#a84aa5;
+      --card:#ffffff10;
+      --chip:#19b28b;
+      --chip2:#ef5350;
+      --text:#f7f9fc;
+      --muted:#bfd7ff;
+    }
+    *{box-sizing:border-box;}
+    body{
+      margin:0;
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+      color:var(--text);
+      background: linear-gradient(90deg,var(--bg1),var(--bg2)) fixed;
+      min-height:100dvh;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap:16px;
+    }
+    header{
+      width:min(1200px,95vw);
+      margin-top:16px;
+      padding:16px 20px;
+      background: #00000022;
+      border:1px solid #ffffff22;
+      border-radius:14px;
+      backdrop-filter:saturate(120%) blur(8px);
+    }
+    h1{
+      margin:0 0 8px;
+      font-size:clamp(24px,4vw,40px);
+      text-align:center;
+      letter-spacing:1px;
+    }
+    .subtitle{
+      margin:0;
+      text-align:center;
+      color:var(--muted);
+      font-size:14px;
+    }
+    .controls{
+      width:min(1200px,95vw);
+      display:grid;
+      gap:10px;
+      grid-template-columns: 1fr;
+      background:#00000022;
+      border:1px solid #ffffff22;
+      border-radius:14px;
+      padding:12px;
+    }
+    .row{
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+      align-items:center;
+    }
+    .row > *{flex:1 1 auto}
+    .row .shrink{flex:0 0 auto}
+    input, select, button, textarea{
+      border-radius:10px;
+      border:1px solid #ffffff2e;
+      background:#0b122033;
+      color:var(--text);
+      padding:10px 12px;
+      outline:none;
+    }
+    button{
+      cursor:pointer;
+    }
+    .grid{
+      width:min(1200px,95vw);
+      display:grid;
+      grid-template-columns: repeat(auto-fit,minmax(280px,1fr));
+      gap:14px;
+      padding-bottom:32px;
+    }
+    .card{
+      background:#00000022;
+      border:1px solid #ffffff22;
+      border-radius:14px;
+      overflow:hidden;
+    }
+    .cardHeader{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      padding:12px;
+      background: linear-gradient(90deg,#00000022,#00000000);
+    }
+    .rank{
+      width:34px;height:34px;border-radius:9px;
+      display:grid;place-items:center;
+      background:#ffffff22;
+      font-weight:700;
+    }
+    .avatar{
+      width:36px;height:36px;border-radius:10px;object-fit:cover;
+      background:#ffffff33;
+    }
+    .name{
+      font-weight:700;
+      flex:1;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+    .score{
+      font-weight:800;
+      font-size:18px;
+    }
+    .actions{
+      display:flex;gap:8px;flex-wrap:wrap;
+      padding:10px 12px 14px;
+    }
+    .chip{border-radius:9px;padding:6px 10px;font-weight:700;background:#00c2a8; border:none; color:#032b2b}
+    .chip.alt{background:#ffd166;color:#1c1400}
+    .chip.neg{background:#ff6b6b;color:#2b0404}
+    .muted{
+      opacity:.85;font-size:12px;color:var(--muted)
+    }
+    .footerBar{
+      position:fixed;
+      inset:auto 0 0 0;
+      background:#00000066;
+      border-top:1px solid #ffffff2a;
+      padding:8px 12px;
+      display:flex;
+      gap:10px;
+      justify-content:center;
+      flex-wrap:wrap;
+      backdrop-filter:saturate(120%) blur(6px);
+    }
+    .winner{
+      font-weight:800;
+      font-size:18px;
+      padding:6px 10px;
+      background:#ffffff22;
+      border-radius:8px;
+    }
+    .small{font-size:12px; opacity:.9}
+    .colTitle{padding:8px 12px 0; font-size:12px; color:var(--muted)}
+    @media (min-width:900px){
+      .grid {grid-template-columns: repeat(3, 1fr);}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Yuukonek Top Clients</h1>
+    <p class="subtitle">This is your live, editable leaderboard. Update scores in one click. Run a countdown, then let the app pick a winner based on your rule.</p>
+  </header>
+
+  <section class="controls" id="controls">
+    <div class="row">
+      <div class="shrink small">Add or edit player</div>
+      <input id="name" placeholder="Name" />
+      <input id="avatar" placeholder="Avatar URL, optional" />
+      <input id="score" type="number" placeholder="Score, default 0" />
+      <button class="shrink" onclick="addOrUpdate()">Save Player</button>
+      <button class="shrink" onclick="clearAllConfirm()">Clear All</button>
+    </div>
+
+    <div class="row">
+      <div class="shrink small">Import or export</div>
+      <button class="shrink" onclick="exportJSON()">Export JSON</button>
+      <input type="file" accept=".json" class="shrink" id="importFile" />
+      <button class="shrink" onclick="importJSON()">Import</button>
+      <button class="shrink" onclick="saveToLocal()">Save to browser</button>
+      <button class="shrink" onclick="loadFromLocal()">Load from browser</button>
+    </div>
+
+    <div class="row">
+      <div class="shrink small">Countdown and winner</div>
+      <input id="min" type="number" min="0" value="0" class="shrink" style="width:90px" />
+      <span class="shrink">min</span>
+      <input id="sec" type="number" min="0" max="59" value="30" class="shrink" style="width:90px" />
+      <span class="shrink">sec</span>
+      <select id="rule" class="shrink">
+        <option value="top1">Pick highest score</option>
+        <option value="topN">Pick random from top N</option>
+        <option value="any">Pick random from all</option>
+      </select>
+      <input id="topN" type="number" min="2" value="5" class="shrink" style="width:110px" />
+      <button class="shrink" onclick="startCountdown()">Start</button>
+      <button class="shrink" onclick="stopCountdown()">Stop</button>
+      <div class="shrink winner" id="timer">00:30</div>
+      <div class="shrink winner" id="winnerBox">Winner: None</div>
+    </div>
+  </section>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="footerBar">
+    <span class="small">Tips: Click the plus or minus chips to change a score. Drag and drop is not needed. The list auto sorts from highest to lowest.</span>
+  </div>
+
+<script>
+  // Data model
+  let players = [
+    {name:"MARKJAY", score:6374, avatar:""},
+    {name:"POLPOL", score:6150, avatar:""},
+    {name:"BEBE", score:5767, avatar:""},
+    {name:"CARL", score:5404, avatar:""},
+    {name:"BOYAY", score:5226, avatar:""},
+    {name:"MARK12", score:4984, avatar:""},
+    {name:"JASTINE", score:4724, avatar:""},
+    {name:"BODOL", score:4038, avatar:""},
+    {name:"RENE", score:3853, avatar:""},
+    {name:"JUSTINE2", score:3667, avatar:""},
+    {name:"HANZLIE", score:3359, avatar:""},
+    {name:"PORORO", score:3095, avatar:""},
+    {name:"JHUN", score:3064, avatar:""},
+    {name:"JOSH", score:3018, avatar:""},
+    {name:"BOGART", score:3007, avatar:""},
+    {name:"JIMPOT123", score:2414, avatar:""},
+    {name:"TONYO", score:2291, avatar:""},
+    {name:"IBYONG", score:2231, avatar:""}
+  ];
+
+  const grid = document.getElementById('grid');
+
+  function render(){
+    // sort by score desc
+    players.sort((a,b)=>b.score-a.score);
+    grid.innerHTML = "";
+    players.forEach((p,idx)=>{
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="cardHeader">
+          <div class="rank">${idx+1}</div>
+          <img class="avatar" src="${p.avatar||'https://cdn.jsdelivr.net/gh/edent/SuperTinyIcons/images/svg/user.svg'}" alt="avatar">
+          <div class="name" contenteditable="true" onblur="rename(${idx}, this.innerText)">${p.name}</div>
+          <div class="score" title="Total score">${p.score.toLocaleString()}</div>
+        </div>
+        <div class="actions">
+          <button class="chip neg" onclick="inc(${idx},-1)">-1</button>
+          <button class="chip" onclick="inc(${idx},1)">+1</button>
+          <button class="chip alt" onclick="inc(${idx},5)">+5</button>
+          <button class="chip" onclick="inc(${idx},10)">+10</button>
+          <span class="muted">Click name to edit. Use Save Player to add a new one.</span>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+    persistShadow();
+  }
+
+  function persistShadow(){
+    // keep a shadow copy in memory for export and local save
+    window._shadow = JSON.stringify(players);
+  }
+
+  function inc(idx, delta){
+    players[idx].score = Math.max(0, players[idx].score + delta);
+    render();
+  }
+  function rename(idx, newName){
+    players[idx].name = newName.trim()||players[idx].name;
+    render();
+  }
+
+  function addOrUpdate(){
+    const name = document.getElementById('name').value.trim();
+    const avatar = document.getElementById('avatar').value.trim();
+    const score = parseInt(document.getElementById('score').value||"0",10);
+    if(!name){
+      alert("Enter a name first.");
+      return;
+    }
+    const found = players.find(p=>p.name.toLowerCase()===name.toLowerCase());
+    if(found){
+      if(confirm("Player exists. Update their avatar and score?")){
+        found.avatar = avatar || found.avatar;
+        if(!Number.isNaN(score)) found.score = score;
+      }
+    }else{
+      players.push({name, score:Number.isNaN(score)?0:score, avatar});
+    }
+    document.getElementById('name').value="";
+    document.getElementById('avatar').value="";
+    document.getElementById('score').value="";
+    render();
+  }
+
+  function clearAllConfirm(){
+    if(confirm("Clear all players and scores?")){
+      players = [];
+      render();
+    }
+  }
+
+  function exportJSON(){
+    const data = JSON.stringify(players, null, 2);
+    const blob = new Blob([data], {type: "application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "leaderboard.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+  function importJSON(){
+    const f = document.getElementById('importFile').files[0];
+    if(!f){ alert("Choose a JSON file first."); return; }
+    const reader = new FileReader();
+    reader.onload = e=>{
+      try{
+        const data = JSON.parse(e.target.result);
+        if(Array.isArray(data)){
+          players = data.map(x=>({name:String(x.name||"Player"), score:Number(x.score||0), avatar:String(x.avatar||"")}));
+          render();
+        }else{
+          alert("Invalid file content. Expecting an array.");
+        }
+      }catch(err){
+        alert("Invalid JSON.");
+      }
+    };
+    reader.readAsText(f);
+  }
+
+  function saveToLocal(){
+    localStorage.setItem("yuukonek_lb", JSON.stringify(players));
+    alert("Saved to your browser.");
+  }
+  function loadFromLocal(){
+    const raw = localStorage.getItem("yuukonek_lb");
+    if(!raw){ alert("Nothing saved yet."); return; }
+    try{ players = JSON.parse(raw)||players; render(); }catch{
